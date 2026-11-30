@@ -53,3 +53,8 @@
 .calendar-cell.selected {
     background-color: #e790f9;
 }
+
+.calendar-cell.confirmed {
+    background-color: #a5d6a7;
+    border: 1px solid #388e3c;
+}

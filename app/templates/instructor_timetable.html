@@ -30,19 +30,24 @@
                     </div>
                 {% endfor %}
             </div>
-
-            {% for day in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] %}
+            {% for current_date in week_dates %}
                 <div class="day-column">
-                    <div class="day-heading">{{ day }}</div>
+                    <div class="day-heading">
+                        {{ current_date.strftime("%A") }}
+                        <br>
+                        {{ current_date.strftime("%d/%m/%Y") }}
+                    </div>
 
                     {% for hour in range(6, 23) %}
                         <div class="time-cell calendar-cell"
-                             data-day="{{ day }}"
-                             data-hour="{{ hour }}">
+                            data-day="{{ current_date.strftime('%A') }}"
+                            data-hour="{{ hour }}"
+                            data-date="{{ current_date.isoformat() }}">
                         </div>
                     {% endfor %}
                 </div>
             {% endfor %}
+
 
         </div>
     </div>
@@ -52,82 +57,270 @@
         <p id="selected-day"> No day selected</p>
         <p id="selected-times"></p>
     </div>
+    <div class="time-cell calendar-cell"
+    data-day ="{{day}}"
+    data-hour="{{hour}}"
+    </div>
+    <button type="button" id="confirm-selection">
+    Confirm selection
+</button>
 <script>
-const calendarCells = document.querySelectorAll(".calendar-cell");
+const weekDates = {{ week_dates | tojson }};
+const calendarCells = document.querySelectorAll(".day-column .calendar-cell");
 const selectedDayDisplay = document.getElementById("selected-day");
-const selectedTimesDisplay = document.getElementById("selected-times")
+const selectedTimesDisplay = document.getElementById("selected-times");
+const confirmButton = document.getElementById("confirm-selection");
+
 let isSelecting = false;
 let startingCell = null;
 let selectedDay = null;
 
-calendarCells.forEach(cell => {
+// The selection currently being dragged
+let currentSelection = new Set();
 
+// Selections confirmed by the instructor
+let confirmedSlots = {{ availability_slots | tojson }}.map(slot => ({
+    slotId: slot.slot_id,
+    date: slot.slot_date,
+    day: new Date(slot.slot_date + "T00:00:00").toLocaleDateString("en-GB", {
+        weekday: "long"
+    }),
+    startTime: slot.start_time,
+    endTime: slot.end_time
+}));
+
+let nextSlotId = 1;
+let selectedSlotForDeletion = null;
+calendarCells.forEach(cell => {
     cell.addEventListener("mousedown", function(event) {
         event.preventDefault();
+            // Check whether this cell belongs to an existing confirmed slot
+            let clickedHour = Number(this.dataset.hour);
 
+            let existingSlot = confirmedSlots.find(slot => {
+                let startHour = Number(slot.startTime.split(":")[0]);
+                let endHour = Number(slot.endTime.split(":")[0]);
+
+                return slot.date === this.dataset.date &&
+                    clickedHour >= startHour &&
+                    clickedHour < endHour;
+            });
+
+            // If it is a confirmed slot, select the whole slot for deletion
+            if (existingSlot) {
+                isSelecting = false;
+                currentSelection.clear();
+                selectedSlotForDeletion = existingSlot;
+                displaySelections();
+                return;
+            }
+
+        // Otherwise, continue with normal drag selection
+        selectedSlotForDeletion = null;
+        console.log("Selected day:", this.dataset.day);
+        console.log("Selected hour:", this.dataset.hour);
         isSelecting = true;
         startingCell = this;
         selectedDay = this.dataset.day;
+        currentSelection.clear();
         updateSelection(this);
     });
-
     cell.addEventListener("mouseover", function() {
-
         if (!isSelecting) {
             return;
         }
-
         if (this.dataset.day !== selectedDay) {
             return;
         }
-
         updateSelection(this);
     });
-
 });
-
 document.addEventListener("mouseup", function() {
     isSelecting = false;
 });
-
-function clearSelection() {
-    calendarCells.forEach(cell => {
-        cell.classList.remove("selected");
-    });
-}
-
 function updateSelection(endingCell) {
-
-    clearSelection();
-
+    currentSelection.clear();
     let startHour = Number(startingCell.dataset.hour);
     let endHour = Number(endingCell.dataset.hour);
-
     let earliestHour = Math.min(startHour, endHour);
     let latestHour = Math.max(startHour, endHour);
-
     calendarCells.forEach(cell => {
-
         if (cell.dataset.day === selectedDay) {
-
             let hour = Number(cell.dataset.hour);
-
             if (hour >= earliestHour && hour <= latestHour) {
-                cell.classList.add("selected");
+                currentSelection.add(
+                    cell.dataset.day + "-" + hour
+                );
             }
         }
     });
-
-    // Display the selected day
-    selectedDayDisplay.textContent = selectedDay;
-
-    // Calculate the start and end times
-    let startTime = String(earliestHour).padStart(2,"0") + ":00";
-    let endTime = String(latestHour + 1).padStart(2,"0") + ":00";
-    
-    // Display the selected times
-    selectedTimesDisplay.textContent = "From"+ startTime + "to" + endTime;
+    displaySelections();
+    updateSelectedTime();
 }
+
+// Get the seven calendar columns
+const dayColumns = document.querySelectorAll(".day-column");
+// Get the navigation buttons
+const previousWeekButton = document.getElementById("previous-week");
+const nextWeekButton = document.getElementById("next-week");
+const weekHeading = document.getElementById("week-heading");
+// Get the Monday currently displayed
+let currentWeekStart = new Date(
+   calendarCells[0].dataset.date + "T00:00:00"
+);
+// Find the Monday of the current real week
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+const minimumWeekStart = new Date(today);
+minimumWeekStart.setDate(today.getDate() - today.getDay() + 1);
+// Convert a date into YYYY-MM-DD
+function formatDate(date) {
+   let year = date.getFullYear();
+   let month = String(date.getMonth() + 1).padStart(2, "0");
+   let day = String(date.getDate()).padStart(2, "0");
+   return year + "-" + month + "-" + day;
+}
+// Update the calendar to show the selected week
+function renderWeek() {
+   dayColumns.forEach((column, index) => {
+       let currentDate = new Date(currentWeekStart);
+       currentDate.setDate(currentWeekStart.getDate() + index);
+       let dateString = formatDate(currentDate);
+       let dayName = currentDate.toLocaleDateString("en-GB", {
+           weekday: "long"
+       });
+       // Update the day heading
+       column.querySelector(".day-heading").textContent =
+           dayName + " " + currentDate.toLocaleDateString("en-GB");
+       // Update every cell in this day
+       column.querySelectorAll(".calendar-cell").forEach(cell => {
+           cell.dataset.date = dateString;
+           cell.dataset.day = dayName;
+       });
+   });
+   // Update the week heading
+   let lastDay = new Date(currentWeekStart);
+   lastDay.setDate(currentWeekStart.getDate() + 6);
+   weekHeading.textContent =
+       currentWeekStart.toLocaleDateString("en-GB") +
+       " - " +
+       lastDay.toLocaleDateString("en-GB");
+   // Refresh the dates used by the summary
+   visibleWeekDates = [...new Set(
+       [...calendarCells].map(cell => cell.dataset.date)
+   )];
+   // Refresh availability display
+   displaySelections();
+   renderConfirmedSummary();
+   // Prevent navigation into previous weeks
+   previousWeekButton.disabled =
+       currentWeekStart <= minimumWeekStart;
+}
+function displaySelections() {
+    calendarCells.forEach(cell => {
+        let key = cell.dataset.day + "-" +
+                  Number(cell.dataset.hour);
+        let hour = Number(cell.dataset.hour);
+        // Check whether this cell is currently being selected
+        cell.classList.toggle(
+            "selected",
+            currentSelection.has(key)
+        );
+        // Check whether this cell belongs to a saved slot
+        let isConfirmed = confirmedSlots.some(slot => {
+            let startHour = Number(slot.startTime.split(":")[0]);
+            let endHour = Number(slot.endTime.split(":")[0]);
+            return slot.date === cell.dataset.date &&
+                   hour >= startHour &&
+                   hour < endHour;
+        });
+        let isSelectedForDeletion =
+            selectedSlotForDeletion !== null &&
+            selectedSlotForDeletion.date === cell.dataset.date &&
+            hour >= Number(selectedSlotForDeletion.startTime.split(":")[0]) &&
+            hour < Number(selectedSlotForDeletion.endTime.split(":")[0]);  
+        cell.classList.toggle("delete-selected", isSelectedForDeletion);
+        cell.classList.toggle("confirmed", isConfirmed);
+    });
+}
+let visibleWeekDates = [... new Set(
+    [...calendarCells].map(cell => cell.dataset.data)
+)];
+function renderConfirmedSummary() {
+    selectedDayDisplay.textContent = "Confirmed availability";
+    let weeklySlots = confirmedSlots.filter(slot =>
+        visibleWeekDates.includes(slot.date)
+    );
+}
+function updateSelectedTime() {
+    selectedDayDisplay.textContent = selectedDay;
+    let hours = [...currentSelection].map(slot => {
+        return Number(slot.split("-")[1]);
+    });
+    let earliestHour = Math.min(...hours);
+    let latestHour = Math.max(...hours);
+    let startTime = String(earliestHour).padStart(2, "0") + ":00";
+    let endTime = String(latestHour + 1).padStart(2, "0") + ":00";
+    selectedTimesDisplay.textContent =
+        "From " + startTime + " to " + endTime;
+}
+// Confirm button for the current selection
+confirmButton.addEventListener("click", async function() {
+
+    if (currentSelection.size === 0) {
+        alert("Please select some time slots first.");
+        return;
+    }
+
+    let selectedHours = [...currentSelection].map(slot => {
+        return Number(slot.split("-")[1]);
+    });
+    selectedHours.sort((a, b) => a - b);
+    let startHour = selectedHours[0];
+    let endHour = selectedHours[selectedHours.length - 1] + 1;
+    let newSlot = {
+        slotId: nextSlotId,
+        day: selectedDay,
+        startTime: String(startHour).padStart(2, "0") + ":00",
+        endTime: String(endHour).padStart(2, "0") + ":00",
+        date: startingCell.dataset.date
+    };
+    try {
+        const response = await fetch("/save_availability", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                slots: [newSlot]
+            })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            alert(result.error || "Could not save availability.");
+            return;
+        }
+        nextSlotId++;
+        confirmedSlots.push(newSlot);
+        currentSelection.clear();
+        displaySelections();
+        renderConfirmedSummary();
+        alert("Availability saved successfully.");
+    } catch (error) {
+                console.error("Saving error:", error);
+                alert("Could not connect to the server.");
+            }
+
+});
+previousWeekButton.addEventListener("click", function() {
+   currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+   renderWeek();
+});
+nextWeekButton.addEventListener("click", function() {
+   currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+   renderWeek();
+});
+renderWeek();
 </script>
 
 </body>
