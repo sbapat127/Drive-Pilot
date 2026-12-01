@@ -1,6 +1,6 @@
 import string
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask import Blueprint, render_template, request, session, redirect, url_for
+from flask import Blueprint, render_template, request, session, redirect, url_for, jsonify
 bp = Blueprint("auth", __name__)
 from .db import get_db
 from app.utils import code_generator, link_student_to_instructor

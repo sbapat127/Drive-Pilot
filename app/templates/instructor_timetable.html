@@ -63,14 +63,17 @@
     </div>
     <button type="button" id="confirm-selection">
     Confirm selection
-</button>
+    </button>
+    <button type="button" id="delete-availability" >
+    Delete selection
+    </button>
 <script>
 const weekDates = {{ week_dates | tojson }};
 const calendarCells = document.querySelectorAll(".day-column .calendar-cell");
 const selectedDayDisplay = document.getElementById("selected-day");
 const selectedTimesDisplay = document.getElementById("selected-times");
 const confirmButton = document.getElementById("confirm-selection");
-
+const deleteButton = document.getElementById("delete-availability ")
 let isSelecting = false;
 let startingCell = null;
 let selectedDay = null;
@@ -243,6 +246,46 @@ function displaySelections() {
         cell.classList.toggle("confirmed", isConfirmed);
     });
 }
+// Allow the instructor to select an existing slot for deletion
+calendarCells.forEach(cell => {
+   cell.addEventListener("click", function() {
+       let selectedDate = this.dataset.date;
+       let selectedHour = Number(this.dataset.hour);
+       // Find the saved availability slot containing this hour
+       let slot = confirmedSlots.find(slot => {
+           let startHour = Number(slot.startTime.split(":")[0]);
+           let endHour = Number(slot.endTime.split(":")[0]);
+           return slot.date === selectedDate &&
+                  selectedHour >= startHour &&
+                  selectedHour < endHour;
+       });
+       if (slot) {
+           selectedSlotForDeletion = slot;
+           deleteButton.hidden = false;
+           displaySelections();
+       }
+   });
+});
+// Allow the instructor to select an existing slot for deletion
+calendarCells.forEach(cell => {
+   cell.addEventListener("click", function() {
+       let selectedDate = this.dataset.date;
+       let selectedHour = Number(this.dataset.hour);
+       // Find the saved availability slot containing this hour
+       let slot = confirmedSlots.find(slot => {
+           let startHour = Number(slot.startTime.split(":")[0]);
+           let endHour = Number(slot.endTime.split(":")[0]);
+           return slot.date === selectedDate &&
+                  selectedHour >= startHour &&
+                  selectedHour < endHour;
+       });
+       if (slot) {
+           selectedSlotForDeletion = slot;
+           deleteButton.hidden = false;
+           displaySelections();
+       }
+   });
+});
 let visibleWeekDates = [... new Set(
     [...calendarCells].map(cell => cell.dataset.data)
 )];
@@ -251,8 +294,31 @@ function renderConfirmedSummary() {
     let weeklySlots = confirmedSlots.filter(slot =>
         visibleWeekDates.includes(slot.date)
     );
+    // Build the summary
+    let summary = [];
+    weeklySlots.forEach(slot => {
+        let slotDate = new Date(slot.date + "T00:00:00");
+        let formattedDate = slotDate.toLocaleDateString("en-GB", {
+            weekday: "long",
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric"
+        });
+        summary.push(
+            formattedDate + ": " +
+            slot.startTime + " to " + slot.endTime
+        );
+    });
+    // Display the results
+    if (summary.length === 0) {
+        selectedTimesDisplay.textContent =
+            "No availability saved for this week.";
+    } else {
+        selectedTimesDisplay.innerHTML = summary.join("<br>");
+    }
 }
-function updateSelectedTime() {
+
+function updateSelectedTime() { 
     selectedDayDisplay.textContent = selectedDay;
     let hours = [...currentSelection].map(slot => {
         return Number(slot.split("-")[1]);
