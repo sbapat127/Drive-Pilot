@@ -64,7 +64,7 @@
     <button type="button" id="confirm-selection">
     Confirm selection
     </button>
-    <button type="button" id="delete-availability" >
+    <button type="button" id="delete-availability" hidden>
     Delete selection
     </button>
 <script>
@@ -73,7 +73,7 @@ const calendarCells = document.querySelectorAll(".day-column .calendar-cell");
 const selectedDayDisplay = document.getElementById("selected-day");
 const selectedTimesDisplay = document.getElementById("selected-times");
 const confirmButton = document.getElementById("confirm-selection");
-const deleteButton = document.getElementById("delete-availability ")
+const deleteButton = document.getElementById("delete-availability")
 let isSelecting = false;
 let startingCell = null;
 let selectedDay = null;
@@ -259,11 +259,6 @@ calendarCells.forEach(cell => {
                   selectedHour >= startHour &&
                   selectedHour < endHour;
        });
-       if (slot) {
-           selectedSlotForDeletion = slot;
-           deleteButton.hidden = false;
-           displaySelections();
-       }
    });
 });
 // Allow the instructor to select an existing slot for deletion
@@ -285,6 +280,45 @@ calendarCells.forEach(cell => {
            displaySelections();
        }
    });
+});
+
+deleteButton.addEventListener("click", async function() {
+    if (selectedSlotForDeletion === null) {
+        alert("Please select a slot to delete.");
+        return;
+    }
+    const confirmed = confirm("Are you sure you want to delete this availability slot?");
+    if (!confirmed) {
+        return;
+    }
+    try {
+        const response = await fetch("/delete_availability", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                slotId: selectedSlotForDeletion.slotId
+            })
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            alert(result.error || "Could not delete slot.");
+            return;
+        }
+        // Remove the deleted slot from the JavaScript array
+        confirmedSlots = confirmedSlots.filter(
+            slot => slot.slotId !== selectedSlotForDeletion.slotId
+        );
+        selectedSlotForDeletion = null;
+        deleteButton.hidden = true;
+        displaySelections();
+        renderConfirmedSummary();
+        alert("Availability deleted successfully.");
+    } catch (error) {
+        console.error("Deletion error:", error);
+        alert("Could not connect to the server.");
+    }
 });
 let visibleWeekDates = [... new Set(
     [...calendarCells].map(cell => cell.dataset.data)

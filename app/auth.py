@@ -103,6 +103,10 @@ def login():
             return render_template("login.html", error = "Invalid username or password")
     return render_template("login.html")
 
+@bp.route("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("auth.login"))
 @bp.route("/link_instructor", methods=["GET", "POST"])
 def link_instructor():
     #making sure account trying to link is a student account
@@ -304,7 +308,7 @@ def delete_availability():
     if not isinstance(data, dict):
         return {"error": "Invalid request"}, 400
 
-    slot_id = data.get("slot_id")
+    slot_id = data.get("slotId")
 
     if not isinstance(slot_id, int):
         return {"error": "Invalid slot ID"}, 400
