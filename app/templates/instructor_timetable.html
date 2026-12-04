@@ -246,21 +246,7 @@ function displaySelections() {
         cell.classList.toggle("confirmed", isConfirmed);
     });
 }
-// Allow the instructor to select an existing slot for deletion
-calendarCells.forEach(cell => {
-   cell.addEventListener("click", function() {
-       let selectedDate = this.dataset.date;
-       let selectedHour = Number(this.dataset.hour);
-       // Find the saved availability slot containing this hour
-       let slot = confirmedSlots.find(slot => {
-           let startHour = Number(slot.startTime.split(":")[0]);
-           let endHour = Number(slot.endTime.split(":")[0]);
-           return slot.date === selectedDate &&
-                  selectedHour >= startHour &&
-                  selectedHour < endHour;
-       });
-   });
-});
+
 // Allow the instructor to select an existing slot for deletion
 calendarCells.forEach(cell => {
    cell.addEventListener("click", function() {
@@ -314,7 +300,6 @@ deleteButton.addEventListener("click", async function() {
         deleteButton.hidden = true;
         displaySelections();
         renderConfirmedSummary();
-        alert("Availability deleted successfully.");
     } catch (error) {
         console.error("Deletion error:", error);
         alert("Could not connect to the server.");
@@ -405,7 +390,6 @@ confirmButton.addEventListener("click", async function() {
         currentSelection.clear();
         displaySelections();
         renderConfirmedSummary();
-        alert("Availability saved successfully.");
     } catch (error) {
                 console.error("Saving error:", error);
                 alert("Could not connect to the server.");

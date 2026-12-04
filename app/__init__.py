@@ -1,5 +1,5 @@
 import os
-from flask import Flask
+from flask import Flask, render_template
  
  
 def create_app(test_config=None):
@@ -18,7 +18,7 @@ def create_app(test_config=None):
  
     @app.route("/")
     def index():
-        return "<h1>Blank Homepage</h1>"
+        return render_template("homepage.html")
  
     #Blueprints get registered here as you build them, e.g.
     from . import auth

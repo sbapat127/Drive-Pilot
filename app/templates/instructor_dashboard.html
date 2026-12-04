@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instructor Dashboard | Drive-Pilot</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header>
+    <h1>Drive-Pilot</h1>
+    <h2>Welcome back</h2>
+</header>
+<main>
+<section>
+    <h2>Today's lessons</h2>
+    <p>Your lessons for today will appear here.</p>
+</section>
+<section>
+    <h2>Lesson locations</h2>
+    <p>A map showing your students' lesson locations will appear here.</p>
+</section>
+</main>
+<footer>
+<nav>
+<a href="{{ url_for('auth.instructor_timetabling') }}">Timetable</a>
+<a href="{{ url_for('auth.instructor_dashboard') }}">Home</a>
+<a href=">student database
+</nav>
+<p>Profile | <a href="{{ url_for('auth.login') }}">Logout</a></p>
+</footer>
+</body>
+</html>

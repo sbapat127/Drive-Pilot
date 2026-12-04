@@ -98,6 +98,10 @@ def login():
         if account is not None and check_password_hash(account["password_hash"],password):
             session["account_id"] = account["account_id"]
             session["account_type"] = account["account_type"]
+            if account["account_type"] == "STUDENT":
+                return redirect(url_for("auth.student_dashboard"))
+            elif account["account_type"] == "INSTRUCTOR":
+                return redirect(url_for("auth.instructor_dashboard"))
             return render_template("login.html", success="Login successful!",)
         else:
             return render_template("login.html", error = "Invalid username or password")
@@ -155,7 +159,6 @@ def instructor_timetabling():
     if instructor is None:
         return render_template("instructor_timetable.html", error="Instructor account could not be found.")
     instructor_id = instructor["instructor_id"]
-    
     # Check whether the instructor already has a draft timetable
     timetable = db.execute(
         '''SELECT timetable_id
@@ -164,19 +167,15 @@ def instructor_timetabling():
         AND timetable_status = ?''',
         (instructor_id, "DRAFT")
     ).fetchone()
-
     # Create a draft only if one does not already exist
     if timetable is None:
-
         db.execute(
             '''INSERT INTO timetable
             (instructor_id, timetable_status)
             VALUES (?, ?)''',
             (instructor_id, "DRAFT")
         )
-
         db.commit()
-
         # Retrieve the newly created timetable
         timetable = db.execute(
             '''SELECT timetable_id
@@ -185,9 +184,7 @@ def instructor_timetabling():
             AND timetable_status = ?''',
             (instructor_id, "DRAFT")
         ).fetchone()
-
     timetable_id = timetable["timetable_id"]
-
     # Retrieve instructor's saved availability slots
     availability_slots = db.execute(
         '''SELECT slot_id, slot_date, start_time, end_time, slot_status
@@ -196,17 +193,13 @@ def instructor_timetabling():
         ORDER BY slot_date, start_time''',
         (timetable_id,)
     ).fetchall()
-
     # Convert database rows into dictionaries for the template
     availability_slots = [
         dict(slot) for slot in availability_slots
     ]
-
-
     # Get the Monday of the current week
     today = date.today()
     week_start = today - timedelta(days=today.weekday())
-
     # Create a list containing all seven dates
     week_dates = [
         week_start + timedelta(days=i)
@@ -218,6 +211,12 @@ def instructor_timetabling():
         week_dates=week_dates,
         availability_slots= availability_slots
     )
+
+@bp.route("/instructor_dashboard")
+def instructor_dashboard():
+    if "account_id" not in session:
+        return redirect(url_for("auth.login"))
+    return render_template("instructor_dashboard.html")
 
 @bp.route("/save_availability", methods=["POST"])
 def save_availability():

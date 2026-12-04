@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drive-Pilot</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header>
+<h1>Drive-Pilot</h1>
+</header>
+<main>
+<h2>Welcome, new user!</h2>
+<section>
+<h3>About the app</h3>
+<p>
+               Drive-Pilot helps students and instructors
+               manage driving lessons and track progress.
+</p>
+</section>
+<div class="homepage-buttons">
+<a href="{{ url_for('auth.login') }}" class="login-button">
+               Login
+</a>
+<a href="{{ url_for('auth.register') }}" class="register-button">
+               Register
+</a>
+</div>
+</main>
+</body>
+</html>
