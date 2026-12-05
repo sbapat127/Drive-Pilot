@@ -1,0 +1,38 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Dashboard - Drive-Pilot</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <h1>Drive-Pilot</h1>
+
+    <h2>Welcome, {{ student["first_name"] }}!</h2>
+
+    <nav>
+        <a href="{{ url_for('auth.student_dashboard') }}">Home</a>
+        <a href="#">Book a lesson</a>
+        <a href="#">My lessons</a>
+        <a href="#">Feedback</a>
+        <a href="#">My progress</a>
+        <a href="{{ url_for('auth.logout') }}">Logout</a>
+    </nav>
+
+    {% if student["instructor_id"] is none %}
+        <p>You haven't linked to an instructor yet.</p>
+        <a href="{{ url_for('auth.link_instructor') }}">
+            Link to an instructor
+        </a>
+    {% else %}
+        <p>You are linked to an instructor.</p>
+    {% endif %}
+
+    <h2>Upcoming lessons</h2>
+    <p>Your upcoming lessons will appear here.</p>
+
+</body>
+</html>

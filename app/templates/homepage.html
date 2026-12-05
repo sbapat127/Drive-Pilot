@@ -12,6 +12,11 @@
 </header>
 <main>
 <h2>Welcome, new user!</h2>
+{% if request.args.get('message') == 'logged_out' %}
+    <p class="success-message">
+        You have successfully logged out.
+    </p>
+{% endif %}
 <section>
 <h3>About the app</h3>
 <p>
@@ -21,10 +26,13 @@
 </section>
 <div class="homepage-buttons">
 <a href="{{ url_for('auth.login') }}" class="login-button">
-               Login
+    Login
 </a>
 <a href="{{ url_for('auth.register') }}" class="register-button">
-               Register
+    Register
+</a>
+<a href="{{ url_for('auth.instructor_dashboard') }}" class="instructor_homepage-button">
+    Instructor Homepage
 </a>
 </div>
 </main>

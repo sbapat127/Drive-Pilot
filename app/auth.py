@@ -72,6 +72,12 @@ def register():
             )
             instructor_id = instructor_initialising.lastrowid
             linking_code = code_generator(instructor_id)
+            db.execute(
+            '''UPDATE instructor
+            SET linking_code = ?
+            WHERE instructor_id = ?''',
+            (linking_code, instructor_id)
+            )
         db.commit()
         return render_template(
         "register.html",
@@ -110,7 +116,8 @@ def login():
 @bp.route("/logout")
 def logout():
     session.clear()
-    return redirect(url_for("auth.login"))
+    return redirect(url_for("index", message="logged_out"))
+
 @bp.route("/link_instructor", methods=["GET", "POST"])
 def link_instructor():
     #making sure account trying to link is a student account
@@ -187,48 +194,122 @@ def instructor_timetabling():
     timetable_id = timetable["timetable_id"]
     # Retrieve instructor's saved availability slots
     availability_slots = db.execute(
-        '''SELECT slot_id, slot_date, start_time, end_time, slot_status
+        '''SELECT availability_slot.slot_id,
+                availability_slot.slot_date,
+                availability_slot.start_time,
+                availability_slot.end_time,
+                availability_slot.slot_status,
+                timetable.timetable_status
         FROM availability_slot
-        WHERE timetable_id = ?
-        ORDER BY slot_date, start_time''',
-        (timetable_id,)
+        JOIN timetable
+        ON availability_slot.timetable_id = timetable.timetable_id
+        WHERE timetable.instructor_id = ?
+        ORDER BY availability_slot.slot_date,
+                    availability_slot.start_time''',
+        (instructor["instructor_id"],)
     ).fetchall()
     # Convert database rows into dictionaries for the template
     availability_slots = [
         dict(slot) for slot in availability_slots
     ]
-    # Get the Monday of the current week
-    today = date.today()
-    week_start = today - timedelta(days=today.weekday())
+    # Get the Monday of the selected week
+    selected_week = request.args.get("week")
+
+    if selected_week:
+        week_start = date.fromisoformat(selected_week)
+    else:
+        today = date.today()
+        week_start = today - timedelta(days=today.weekday())
+
     # Create a list containing all seven dates
     week_dates = [
         week_start + timedelta(days=i)
         for i in range(7)
     ]
     return render_template(
-        "instructor_timetable.html",
-        timetable_id=timetable_id,
-        week_dates=week_dates,
-        availability_slots= availability_slots
-    )
+            "instructor_timetable.html",
+            timetable_id=timetable_id,
+            week_dates=week_dates,
+            availability_slots= availability_slots
+        )
+
 
 @bp.route("/instructor_dashboard")
 def instructor_dashboard():
     if "account_id" not in session:
         return redirect(url_for("auth.login"))
-    return render_template("instructor_dashboard.html")
-
-@bp.route("/save_availability", methods=["POST"])
-def save_availability():
-
-    if "account_id" not in session:
-        return {"error": "Please log in first"}, 401
 
     if session.get("account_type") != "INSTRUCTOR":
-        return {"error": "Instructor access required"}, 403
+        return redirect(url_for("auth.login"))
 
     db = get_db()
 
+    instructor = db.execute(
+        '''SELECT instructor_id, linking_code
+        FROM instructor
+        WHERE account_id = ?''',
+        (session["account_id"],)
+    ).fetchone()
+
+    if instructor is None:
+        return redirect(url_for("auth.login"))
+
+    linking_code = instructor["linking_code"]
+
+    # Create a code if the instructor does not already have one
+    if not linking_code:
+        linking_code = code_generator(instructor["instructor_id"])
+
+        db.execute(
+            '''UPDATE instructor
+            SET linking_code = ?
+            WHERE instructor_id = ?''',
+            (linking_code, instructor["instructor_id"])
+        )
+        db.commit()
+
+    return render_template(
+        "instructor_dashboard.html",
+        linking_code=linking_code
+    )
+
+
+
+@bp.route("/student_dashboard")
+def student_dashboard():
+    if "account_id" not in session:
+        return redirect(url_for("auth.login"))
+
+    if session.get("account_type") != "STUDENT":
+        return redirect(url_for("auth.login"))
+
+    db = get_db()
+
+    student = db.execute(
+        '''SELECT account.first_name, account.last_name,
+                  student.instructor_id
+           FROM account
+           JOIN student
+           ON account.account_id = student.account_id
+           WHERE account.account_id = ?''',
+        (session["account_id"],)
+    ).fetchone()
+
+    if student is None:
+        return redirect(url_for("auth.login"))
+
+    return render_template(
+        "student_dashboard.html",
+        student=student
+    )
+
+@bp.route("/save_availability", methods=["POST"])
+def save_availability():
+    if "account_id" not in session:
+        return {"error": "Please log in first"}, 401
+    if session.get("account_type") != "INSTRUCTOR":
+        return {"error": "Instructor access required"}, 403
+    db = get_db()
     # Find the logged-in instructor
     instructor = db.execute(
         '''SELECT instructor_id
@@ -236,10 +317,8 @@ def save_availability():
            WHERE account_id = ?''',
         (session["account_id"],)
     ).fetchone()
-
     if instructor is None:
         return {"error": "Instructor not found"}, 404
-
     # Find the instructor's draft timetable
     timetable = db.execute(
         '''SELECT timetable_id
@@ -248,30 +327,22 @@ def save_availability():
            AND timetable_status = ?''',
         (instructor["instructor_id"], "DRAFT")
     ).fetchone()
-
     if timetable is None:
         return {"error": "Draft timetable not found"}, 404
-
     timetable_id = timetable["timetable_id"]
-
     # Receive the confirmed availability records
     data = request.get_json()
     print("RECEIVED DATA:", data)
     if not isinstance(data, dict) or not isinstance(data.get("slots"), list):
         return {"error": "Invalid availability data"}, 400
-
     slots = data["slots"]
-
     if not slots:
         return {"error": "No availability slots supplied"}, 400
-
     try:
         for slot in slots:
-
             slot_date = slot["date"]
             start_time = slot["startTime"]
             end_time = slot["endTime"]
-
             db.execute(
                 '''INSERT INTO availability_slot
                    (timetable_id, slot_date, start_time, end_time)
@@ -280,17 +351,13 @@ def save_availability():
             )
         print("AVAILABILITY INSERTED")
         db.commit()
-
     except (KeyError, ValueError, TypeError):
         db.rollback()
         return {"error": "Invalid slot information"}, 400
-
     except Exception:
         db.rollback()
         raise
-
     return {"message": "Availability saved successfully"}, 200
-
 
 @bp.route("/delete_availability", methods=["POST"])
 def delete_availability():
@@ -314,19 +381,19 @@ def delete_availability():
 
     result = db.execute(
         '''DELETE FROM availability_slot
-           WHERE slot_id = ?
-           AND timetable_id IN (
-               SELECT timetable_id
-               FROM timetable
-               WHERE instructor_id = (
-                   SELECT instructor_id
-                   FROM instructor
-                   WHERE account_id = ?
-               )
-               AND timetable_status = 'DRAFT'
-           )''',
+        WHERE slot_id = ?
+        AND timetable_id IN (
+            SELECT timetable_id
+            FROM timetable
+            WHERE instructor_id = (
+                SELECT instructor_id
+                FROM instructor
+                WHERE account_id = ?
+            )
+            AND timetable_status IN ('DRAFT', 'PUBLISHED')
+        )''',
         (slot_id, session["account_id"])
-    )
+)
 
     db.commit()
 
@@ -334,3 +401,50 @@ def delete_availability():
         return {"error": "Availability slot not found"}, 404
 
     return {"message": "Availability deleted successfully"}, 200
+
+@bp.route("/publish_timetable", methods=["POST"])
+def publish_timetable():
+    if "account_id" not in session:
+        return {"error": "Please log in first"}, 401
+    if session.get("account_type") != "INSTRUCTOR":
+        return {"error": "Instructor access required"}, 403
+    db = get_db()
+    # Find the logged-in instructor
+    instructor = db.execute(
+        '''SELECT instructor_id
+        FROM instructor
+        WHERE account_id = ?''',
+        (session["account_id"],)
+    ).fetchone()
+    if instructor is None:
+        return {"error": "Instructor not found"}, 404
+    # Find the instructor's draft timetable
+    timetable = db.execute(
+        '''SELECT timetable_id
+        FROM timetable
+        WHERE instructor_id = ?
+        AND timetable_status = ?''',
+        (instructor["instructor_id"], "DRAFT")
+    ).fetchone()
+    if timetable is None:
+        return {"error": "Draft timetable not found"}, 404
+    timetable_id = timetable["timetable_id"]
+    # Check that the timetable contains availability slots
+    slots = db.execute(
+        '''SELECT COUNT(*) AS slot_count
+        FROM availability_slot
+        WHERE timetable_id = ?''',
+        (timetable_id,)
+    ).fetchone()
+    if slots["slot_count"] == 0:
+        return {"error": "Add availability before publishing"}, 400
+    # Publish the timetable
+    db.execute(
+        '''UPDATE timetable
+        SET timetable_status = ?,
+            published_at = CURRENT_TIMESTAMP
+        WHERE timetable_id = ?''',
+        ("PUBLISHED", timetable_id)
+    )
+    db.commit()
+    return {"message": "Timetable published successfully"}, 200

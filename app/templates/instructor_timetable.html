@@ -67,13 +67,17 @@
     <button type="button" id="delete-availability" hidden>
     Delete selection
     </button>
+    <button type="button" id="publish-timetable">
+        Publish timetable
+    </button>
 <script>
 const weekDates = {{ week_dates | tojson }};
 const calendarCells = document.querySelectorAll(".day-column .calendar-cell");
 const selectedDayDisplay = document.getElementById("selected-day");
 const selectedTimesDisplay = document.getElementById("selected-times");
 const confirmButton = document.getElementById("confirm-selection");
-const deleteButton = document.getElementById("delete-availability")
+const deleteButton = document.getElementById("delete-availability");
+const publishButton = document.getElementById("publish-timetable")
 let isSelecting = false;
 let startingCell = null;
 let selectedDay = null;
@@ -89,7 +93,8 @@ let confirmedSlots = {{ availability_slots | tojson }}.map(slot => ({
         weekday: "long"
     }),
     startTime: slot.start_time,
-    endTime: slot.end_time
+    endTime: slot.end_time,
+    published: slot.timetable_status === "PUBLISHED",
 }));
 
 let nextSlotId = 1;
@@ -108,6 +113,8 @@ calendarCells.forEach(cell => {
                     clickedHour >= startHour &&
                     clickedHour < endHour;
             });
+
+            console.log("Slot clicked:", existingSlot);
 
             // If it is a confirmed slot, select the whole slot for deletion
             if (existingSlot) {
@@ -167,10 +174,14 @@ const dayColumns = document.querySelectorAll(".day-column");
 const previousWeekButton = document.getElementById("previous-week");
 const nextWeekButton = document.getElementById("next-week");
 const weekHeading = document.getElementById("week-heading");
+
 // Get the Monday currently displayed
-let currentWeekStart = new Date(
-   calendarCells[0].dataset.date + "T00:00:00"
-);
+const urlParams = new URLSearchParams(window.location.search);
+const savedWeek = urlParams.get("week");
+
+let currentWeekStart = savedWeek
+    ? new Date(savedWeek + "T00:00:00")
+    : new Date(calendarCells[0].dataset.date + "T00:00:00");
 // Find the Monday of the current real week
 const today = new Date();
 today.setHours(0, 0, 0, 0);
@@ -182,6 +193,12 @@ function formatDate(date) {
    let month = String(date.getMonth() + 1).padStart(2, "0");
    let day = String(date.getDate()).padStart(2, "0");
    return year + "-" + month + "-" + day;
+}
+function updateWeekURL() {
+    const week = formatDate(currentWeekStart);
+    const newURL = window.location.pathname + "?week=" + week;
+
+    window.history.pushState({}, "", newURL);
 }
 // Update the calendar to show the selected week
 function renderWeek() {
@@ -243,7 +260,18 @@ function displaySelections() {
             hour >= Number(selectedSlotForDeletion.startTime.split(":")[0]) &&
             hour < Number(selectedSlotForDeletion.endTime.split(":")[0]);  
         cell.classList.toggle("delete-selected", isSelectedForDeletion);
-        cell.classList.toggle("confirmed", isConfirmed);
+        let isPublished = confirmedSlots.some(slot => {
+        let startHour = Number(slot.startTime.split(":")[0]);
+        let endHour = Number(slot.endTime.split(":")[0]);
+
+        return slot.date === cell.dataset.date &&
+            hour >= startHour &&
+            hour < endHour &&
+            slot.published === true;
+    });
+
+    cell.classList.toggle("published", isPublished);
+    cell.classList.toggle("confirmed", isConfirmed && !isPublished);
     });
 }
 
@@ -351,12 +379,10 @@ function updateSelectedTime() {
 }
 // Confirm button for the current selection
 confirmButton.addEventListener("click", async function() {
-
     if (currentSelection.size === 0) {
         alert("Please select some time slots first.");
         return;
     }
-
     let selectedHours = [...currentSelection].map(slot => {
         return Number(slot.split("-")[1]);
     });
@@ -394,17 +420,39 @@ confirmButton.addEventListener("click", async function() {
                 console.error("Saving error:", error);
                 alert("Could not connect to the server.");
             }
-
 });
 previousWeekButton.addEventListener("click", function() {
-   currentWeekStart.setDate(currentWeekStart.getDate() - 7);
-   renderWeek();
+    currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+    updateWeekURL();
+    renderWeek();
 });
 nextWeekButton.addEventListener("click", function() {
-   currentWeekStart.setDate(currentWeekStart.getDate() + 7);
-   renderWeek();
+    currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+    updateWeekURL();
+    renderWeek();
 });
 renderWeek();
+// Publish the instructor's timetable
+publishButton.addEventListener("click", async function() {
+    const confirmed = confirm(
+        "Are you SURE you want to publish? " +
+        "This will publish all future confirmed slots."
+    );
+    if (!confirmed) {
+        return;
+    }
+    // publishing request
+    const response = await fetch("/publish_timetable", {
+        method: "POST"
+    });
+    const result = await response.json();
+    if (!response.ok) {
+        alert(result.error || "Could not publish timetable.");
+        return;
+    }
+    alert(result.message);
+    window.location.reload();
+});
 </script>
 
 </body>

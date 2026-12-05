@@ -52,9 +52,15 @@
 
 .calendar-cell.selected {
     background-color: #e790f9;
+    border: 1px solid #e790f2;
 }
 
 .calendar-cell.confirmed {
     background-color: #a5d6a7;
     border: 1px solid #388e3c;
+}
+
+.calendar-cell.published {
+    background-color: #5598e8;
+    border: 1px solid #5598e1;
 }

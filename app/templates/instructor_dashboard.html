@@ -20,14 +20,48 @@
     <h2>Lesson locations</h2>
     <p>A map showing your students' lesson locations will appear here.</p>
 </section>
+
+<h2>My Student Linking Code</h2>
+
+<p>Share this code with students so they can link
+   their account to you.</p>
+
+<button type="button" id="show-code">
+    Show my code
+</button>
+
+<div id="linking-code-display" hidden>
+    <h3>{{ linking_code }}</h3>
+
+    <button type="button" id="hide-code">
+        Hide my code
+    </button>
+</div>
+
 </main>
 <footer>
 <nav>
 <a href="{{ url_for('auth.instructor_timetabling') }}">Timetable</a>
 <a href="{{ url_for('auth.instructor_dashboard') }}">Home</a>
-<a href=">student database
+<a href="#">student database</a>
 </nav>
-<p>Profile | <a href="{{ url_for('auth.login') }}">Logout</a></p>
+<p>Profile | <a href="{{ url_for('auth.logout') }}">Logout</a></p>
 </footer>
+
+<script>
+    const showCodeButton = document.getElementById("show-code");
+    const hideCodeButton = document.getElementById("hide-code");
+    const linkingCodeDisplay = document.getElementById("linking-code-display");
+
+    showCodeButton.addEventListener("click", function() {
+        linkingCodeDisplay.hidden = false;
+        showCodeButton.hidden = true;
+    });
+
+    hideCodeButton.addEventListener("click", function() {
+        linkingCodeDisplay.hidden = true;
+        showCodeButton.hidden = false;
+    });
+</script>
 </body>
 </html>
